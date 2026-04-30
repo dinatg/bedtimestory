@@ -1,36 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bedtime Stories
 
-## Getting Started
+A kid-friendly Next.js app that turns three voice answers about a child's day
+("something funny", "something nice", "something a little tricky") into a
+personalized illustrated bedtime story slideshow with gentle background music
+and narration.
 
-First, run the development server:
+## Stack
+
+- Next.js 16 (App Router) + TypeScript + Tailwind v4
+- Single AI gateway: **OpenRouter** (one API key for everything)
+  - Story → `anthropic/claude-sonnet-4.5`
+  - Illustrations → `google/gemini-2.5-flash-image-preview` (Nano Banana)
+  - Speech-to-text → `google/gemini-2.5-flash` (multimodal audio input)
+- Narration: browser `speechSynthesis` (free, client-side, no extra provider)
+- Prisma + SQLite for persistence; PNG illustrations saved under `public/stories/`
+
+## Setup
 
 ```bash
+cp .env.local.example .env.local
+# edit .env.local and paste your OPENROUTER_API_KEY (https://openrouter.ai/keys)
+
+npm install
+npx prisma migrate dev --name init   # only on first run
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3000>.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Background music
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Drop three royalty-free instrumental loops into `public/music/`:
 
-## Learn More
+- `lullaby-1.mp3`
+- `lullaby-2.mp3`
+- `lullaby-3.mp3`
 
-To learn more about Next.js, take a look at the following resources:
+The app auto-rotates between them per story. Until they exist, the slideshow
+still plays — only the background music will be silent.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Project layout
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+app/
+  page.tsx                       Landing
+  new/page.tsx                   3-step voice prompt flow
+  story/[id]/page.tsx            Slideshow player
+  library/page.tsx               Saved stories
+  api/transcribe/route.ts        Audio → text (OpenRouter multimodal)
+  api/stories/route.ts           Create + list
+  api/stories/[id]/route.ts      Read one
+  api/stories/[id]/status/route.ts   SSE progress stream
+  api/health/route.ts            Smoke test
 
-## Deploy on Vercel
+lib/
+  ai/openrouter.ts               Shared OpenAI SDK client → OpenRouter
+  ai/story.ts                    Storyline generation (Claude via OpenRouter)
+  ai/image.ts                    Scene image generation (Gemini Image)
+  ai/transcribe.ts               Audio transcription
+  prompts/story.ts               System prompt + emit_story tool schema
+  pipeline/orchestrator.ts       End-to-end generation pipeline
+  pipeline/progress.ts           In-process SSE event bus
+  storage/localDisk.ts           Saves PNGs under public/stories/<id>/
+  speech/voices.ts, speak.ts     Client-side narration via SpeechSynthesis
+  userId.ts                      Cookie UUID (anonymous identity)
+  db.ts, env.ts                  Prisma client + zod env loader
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+components/
+  ui/{BigButton,MicButton,PastelCard}.tsx
+  flow/{PromptStep,ProgressStars}.tsx
+  player/{StoryPlayer,SceneFrame,BackgroundMusic}.tsx
+  library/StoryCard.tsx
+  bg/FloatingClouds.tsx
+```
