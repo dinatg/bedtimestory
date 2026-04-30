@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const Env = z.object({
-  OPENROUTER_API_KEY: z.string().min(1, "OPENROUTER_API_KEY is required"),
+  OPENROUTER_API_KEY: z.string().default(""),
   OPENROUTER_BASE_URL: z.string().url().default("https://openrouter.ai/api/v1"),
   OPENROUTER_APP_URL: z.string().default("http://localhost:3000"),
   OPENROUTER_APP_NAME: z.string().default("Bedtime Stories"),
